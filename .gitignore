@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+packages/
+TestResults/
+*.log
+.DS_Store
+Thumbs.db
+*.tmp
+.idea/
+artifacts/
