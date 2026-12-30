@@ -29,6 +29,7 @@ public static class Providers
     public const int BugCheckReport = 1001;
     public const int UpdateInstalled = 19;
     public const int UpdateFailed = 20;
+    public const int WheaFatal = 18;
 
     /// <summary>Hardware and driver warnings worth showing next to a failure.</summary>
     public static readonly IReadOnlyList<string> SignalProviders = [Whea, Display, Disk, VolMgr, Ntfs];

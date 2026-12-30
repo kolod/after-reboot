@@ -1,6 +1,7 @@
 using AfterReboot.Core.Analysis;
 using AfterReboot.Core.Dumps;
 using AfterReboot.Core.Events;
+using AfterReboot.Core.Hardware;
 using AfterReboot.Core.Localization;
 using AfterReboot.Core.Reports;
 
@@ -21,7 +22,16 @@ public sealed class LiveEventLogTests
         Assert.True(history[0].BootTimeUtc <= DateTime.UtcNow);
 
         T.SetLanguage(Environment.GetEnvironmentVariable("AFTERREBOOT_LANG") ?? "en");
-        var report = ReportBuilder.Build(history, DumpScanner.Scan(), detailedCount: 12);
+        var dumps = DumpScanner.Scan();
+        var topology = CpuTopology.Read();
+        Assert.NotEmpty(topology.Cores);
+        if (System.Runtime.Intrinsics.X86.X86Base.IsSupported)
+        {
+            // Holds even when this process may not run on every processor.
+            Assert.All(topology.Cores, c => Assert.Equal(c.LogicalProcessors.Count, c.ApicIds.Count));
+        }
+
+        var report = ReportBuilder.Build(history, dumps, CoreAnalyzer.Summarize(history, dumps, events, topology), topology, detailedCount: 12);
         if (Environment.GetEnvironmentVariable("AFTERREBOOT_REPORT") is { Length: > 0 } path)
         {
             File.WriteAllText(path, report);

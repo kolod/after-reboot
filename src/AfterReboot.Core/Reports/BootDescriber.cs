@@ -16,6 +16,28 @@ public static class BootDescriber
     public static string BugCheckTitle(BugCheckInfo bugCheck) =>
         bugCheck.Descriptor.Name.Length > 0 ? $"{bugCheck.CodeText} {bugCheck.Descriptor.Name}" : bugCheck.CodeText;
 
+    public static string CoreName(CoreLocation location) => location switch
+    {
+        { Core: { } core } => T.F("Core_" + core.Type, core.Index),
+        { LogicalProcessor: { } number } => T.F("Core_Processor", number),
+        _ => T.F("Core_Apic", location.ApicId),
+    };
+
+    /// <summary>Core name with its logical processors, as numbered in Task Manager.</summary>
+    public static string CoreText(CoreLocation location) => location.Core is { } core
+        ? T.F("Core_WithProcessors", CoreName(location), string.Join(", ", core.LogicalProcessors))
+        : CoreName(location);
+
+    public static string CoreEvidenceText(CoreEvidence evidence) => evidence.Kind == CoreEvidenceKind.Whea
+        ? T.F("Core_ErrorCount", CoreText(evidence.Location), evidence.Count)
+        : CoreText(evidence.Location);
+
+    /// <summary>Points at the core that stands out in the whole period.</summary>
+    public static string? SuspectCoreNote(CoreStatistics cores) => cores.Suspect is { } suspect
+        ? T.F(suspect.HardwareErrors > 0 ? "Core_SuspectErrors" : "Core_SuspectCrashes",
+            CoreName(suspect.Location), suspect.HardwareErrors, suspect.Crashes)
+        : null;
+
     public static string Summary(BootRecord record)
     {
         var initiator = record.Initiation?.ProcessFileName ?? T.Get("Unknown_Process");

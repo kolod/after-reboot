@@ -68,7 +68,7 @@ internal static class Ui
     }
 
     /// <summary>Two-column "label: value" grid; rows with an empty value are skipped.</summary>
-    public static Grid KeyValues(IEnumerable<(string Key, string? Value)> rows)
+    public static Grid KeyValues(List<(string Key, string? Value)> rows)
     {
         var grid = new Grid { ColumnSpacing = 16, RowSpacing = 6 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

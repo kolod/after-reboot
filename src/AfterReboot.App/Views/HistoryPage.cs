@@ -62,6 +62,11 @@ public sealed partial class HistoryPage : AppPage
         _top.Children.Clear();
         _top.Children.Add(LastBootPage.Toolbar(Model, _top));
         _top.Children.Add(StatsRow(HistoryStatistics.From(Model.History, DateTime.UtcNow)));
+        if (Model.Cores.Cores.Count > 0)
+        {
+            _top.Children.Add(CoresExpander());
+        }
+
         FillList();
     }
 
@@ -95,6 +100,61 @@ public sealed partial class HistoryPage : AppPage
             $"{AfterReboot.Core.Analysis.BugCheckCatalog.FormatCode(c.Code)} {c.Name} × {c.Count}"));
         panel.Children.Add(Ui.Secondary(codes.Length > 0 ? $"{period}   {T.Get("Stats_TopCodes")}: {codes}" : period));
         return panel;
+    }
+
+    /// <summary>Crashes and hardware errors per physical core; collapsed because the page itself does not scroll.</summary>
+    private Expander CoresExpander()
+    {
+        var cores = Model.Cores;
+        var table = new Grid { ColumnSpacing = 24, RowSpacing = 6 };
+        for (var i = 0; i < 5; i++)
+        {
+            table.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        }
+
+        void AddRow(Func<string, TextBlock> create, params string[] cells)
+        {
+            var row = table.RowDefinitions.Count;
+            table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (var i = 0; i < cells.Length; i++)
+            {
+                var cell = create(cells[i]);
+                Grid.SetRow(cell, row);
+                Grid.SetColumn(cell, i);
+                table.Children.Add(cell);
+            }
+        }
+
+        AddRow(Ui.Secondary, T.Get("Core_ColCore"), T.Get("Core_ColProcessors"), T.Get("Stats_BlueScreens"), T.Get("Core_ColErrors"), T.Get("Core_ColLast"));
+        foreach (var core in cores.Cores)
+        {
+            AddRow(text => Ui.Text(text),
+                BootDescriber.CoreName(core.Location),
+                core.Location.Core is { } c ? string.Join(", ", c.LogicalProcessors) : "—",
+                core.Crashes.ToString(CultureInfo.CurrentCulture),
+                core.HardwareErrors.ToString(CultureInfo.CurrentCulture),
+                T.ShortTime(core.LastUtc));
+        }
+
+        var content = new StackPanel { Spacing = 10 };
+        if (cores.Suspect is not null)
+        {
+            content.Children.Add(BootDetails.SuspectCore(cores));
+        }
+
+        content.Children.Add(table);
+        var located = T.F("Core_Located", cores.LocatedCrashes, cores.BlueScreens);
+        content.Children.Add(Ui.Secondary(Model.DumpsAccessDenied ? $"{located} {T.Get("Core_NeedAdmin")}" : located));
+        content.Children.Add(Ui.Secondary(T.Get("Core_Explanation")));
+
+        var top = cores.Suspect ?? cores.Cores[0];
+        return new Expander
+        {
+            Header = $"{T.Get("Section_Cores")} · {BootDescriber.CoreName(top.Location)}: {T.F("Core_Counts", top.Crashes, top.HardwareErrors, T.ShortTime(top.LastUtc))}",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = new ScrollViewer { Content = content, MaxHeight = 260, HorizontalScrollMode = ScrollMode.Disabled },
+        };
     }
 
     private void FillList()

@@ -1,6 +1,7 @@
 using AfterReboot.Core.Analysis;
 using AfterReboot.Core.Dumps;
 using AfterReboot.Core.Events;
+using AfterReboot.Core.Hardware;
 using AfterReboot.Core.Settings;
 using AfterReboot.Core.Startup;
 
@@ -18,6 +19,10 @@ public sealed class AppModel(SettingsStore store, string executablePath)
     public IReadOnlyList<BootRecord> History { get; private set; } = [];
 
     public IReadOnlyList<DumpFileInfo> Dumps { get; private set; } = [];
+
+    public CpuTopology Topology { get; private set; } = CpuTopology.Empty;
+
+    public CoreStatistics Cores { get; private set; } = CoreStatistics.Empty;
 
     public bool DumpsAccessDenied { get; private set; }
 
@@ -48,19 +53,25 @@ public sealed class AppModel(SettingsStore store, string executablePath)
         try
         {
             var since = DateTime.UtcNow.AddDays(-Math.Clamp(Settings.HistoryDays, 1, 3650));
-            var (history, dumps, denied, cdb, autostart) = await Task.Run(() =>
+            var (history, dumps, topology, cores, denied, cdb, autostart) = await Task.Run(() =>
             {
                 var events = Events.ReadRebootEvents(since, CancellationToken.None);
                 var dumpFiles = DumpScanner.Scan();
+                var boots = RebootAnalyzer.Analyze(events);
+                var cpu = CpuTopology.Read();
                 return (
-                    RebootAnalyzer.Analyze(events),
+                    boots,
                     dumpFiles,
+                    cpu,
+                    CoreAnalyzer.Summarize(boots, dumpFiles, events, cpu),
                     DumpScanner.MinidumpFolderDenied() || dumpFiles.Any(d => d.AccessDenied),
                     DumpDebugger.FindCdb(),
                     AutostartManager.GetState(ExecutablePath));
             });
             History = history;
             Dumps = dumps;
+            Topology = topology;
+            Cores = cores;
             DumpsAccessDenied = denied;
             CdbPath = cdb;
             Autostart = autostart;

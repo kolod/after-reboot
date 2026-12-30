@@ -17,7 +17,8 @@ public sealed record DumpFileInfo(
     long Size,
     uint? BugCheckCode,
     IReadOnlyList<ulong> Parameters,
-    bool AccessDenied)
+    bool AccessDenied,
+    int? Processor = null)
 {
     public BugCheckDescriptor? Descriptor => BugCheckCode is { } code ? BugCheckCatalog.Describe(code) : null;
 }
@@ -91,7 +92,8 @@ public static class DumpScanner
                 var header = new byte[0x60];
                 var read = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
                 var parsed = ParseHeader(header.AsSpan(0, read));
-                result.Add(new DumpFileInfo(path, kind, info.LastWriteTimeUtc, info.Length, parsed?.Code, parsed?.Parameters ?? [], false));
+                result.Add(new DumpFileInfo(path, kind, info.LastWriteTimeUtc, info.Length, parsed?.Code, parsed?.Parameters ?? [], false,
+                    parsed is null ? null : ReadProcessor(stream)));
             }
             catch (UnauthorizedAccessException)
             {
@@ -122,5 +124,40 @@ public static class DumpScanner
         }
 
         return (code, parameters);
+    }
+
+    /// <summary>
+    /// Reads the logical processor that raised the stop error from an x64 minidump. The triage block
+    /// (<c>TRIAGE_DUMP64</c>) follows the 0x2000-byte header and holds the file offset of that processor's KPRCB at 0x1C;
+    /// in the KPRCB, LegacyNumber is at 0x04 and Number at 0x24. Full memory dumps have no such block.
+    /// </summary>
+    internal static int? ReadProcessor(Stream stream)
+    {
+        const uint machineAmd64 = 0x8664;
+        const uint dumpTypeTriage = 4;
+
+        var header = new byte[0x2020];
+        stream.Position = 0;
+        if (stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length
+            || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x30)) != machineAmd64
+            || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0xF98)) != dumpTypeTriage)
+        {
+            return null;
+        }
+
+        var processorCount = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x34));
+        var prcbOffset = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x201C));
+        var prcb = new byte[0x28];
+        if (prcbOffset < header.Length || prcbOffset + prcb.Length > stream.Length)
+        {
+            return null;
+        }
+
+        stream.Position = prcbOffset;
+        stream.ReadExactly(prcb);
+        var number = BinaryPrimitives.ReadUInt32LittleEndian(prcb.AsSpan(0x24));
+
+        // The two copies of the number must agree; otherwise this is not the expected structure.
+        return number < processorCount && (number >= 64 || prcb[4] == number) ? (int)number : null;
     }
 }

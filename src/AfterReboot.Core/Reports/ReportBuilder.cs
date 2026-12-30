@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using AfterReboot.Core.Analysis;
 using AfterReboot.Core.Dumps;
+using AfterReboot.Core.Hardware;
 using AfterReboot.Core.Localization;
 
 namespace AfterReboot.Core.Reports;
@@ -9,7 +10,12 @@ namespace AfterReboot.Core.Reports;
 /// <summary>Plain-text report for copying to the clipboard or saving to a file (e.g. to attach to a support request).</summary>
 public static class ReportBuilder
 {
-    public static string Build(IReadOnlyList<BootRecord> history, IReadOnlyList<DumpFileInfo> dumps, int detailedCount = 10)
+    public static string Build(
+        IReadOnlyList<BootRecord> history,
+        IReadOnlyList<DumpFileInfo> dumps,
+        CoreStatistics cores,
+        CpuTopology topology,
+        int detailedCount = 10)
     {
         var sb = new StringBuilder();
         sb.AppendLine(T.Get("App_Title"));
@@ -23,10 +29,11 @@ public static class ReportBuilder
             sb.AppendLine($"  {BugCheckCatalog.FormatCode(bugCheck.Code)} {bugCheck.Name} × {bugCheck.Count}");
         }
 
+        AppendCores(sb, cores);
         sb.AppendLine();
         foreach (var record in history.Take(detailedCount))
         {
-            AppendRecord(sb, record);
+            AppendRecord(sb, record, CoreAnalyzer.Locate(record, dumps, topology));
             sb.AppendLine(new string('-', 72));
         }
 
@@ -51,7 +58,28 @@ public static class ReportBuilder
         return sb.ToString();
     }
 
-    public static void AppendRecord(StringBuilder sb, BootRecord record)
+    private static void AppendCores(StringBuilder sb, CoreStatistics cores)
+    {
+        if (cores.Cores.Count == 0)
+        {
+            return;
+        }
+
+        sb.AppendLine();
+        sb.AppendLine(T.Get("Section_Cores"));
+        foreach (var core in cores.Cores)
+        {
+            sb.AppendLine($"  {BootDescriber.CoreText(core.Location)}: {T.F("Core_Counts", core.Crashes, core.HardwareErrors, T.ShortTime(core.LastUtc))}");
+        }
+
+        sb.AppendLine("  " + T.F("Core_Located", cores.LocatedCrashes, cores.BlueScreens));
+        if (BootDescriber.SuspectCoreNote(cores) is { } note)
+        {
+            sb.AppendLine("  ! " + note);
+        }
+    }
+
+    public static void AppendRecord(StringBuilder sb, BootRecord record, IReadOnlyList<CoreEvidence> cores)
     {
         sb.AppendLine($"{T.Time(record.BootTimeUtc)} — {BootDescriber.Title(record.Kind)}");
         sb.AppendLine(BootDescriber.Summary(record));
@@ -85,6 +113,11 @@ public static class ReportBuilder
             Line(sb, "Field_Parameters", string.Join(", ", bugCheck.Parameters.Select(p => "0x" + p.ToString("X16", CultureInfo.InvariantCulture))));
             Line(sb, "Field_Category", BootDescriber.CategoryText(bugCheck.Descriptor.Category));
             Line(sb, "Field_Dump", bugCheck.DumpPath);
+        }
+
+        foreach (var core in cores)
+        {
+            Line(sb, "CoreEvidence_" + core.Kind, BootDescriber.CoreEvidenceText(core));
         }
 
         foreach (var update in record.Updates)

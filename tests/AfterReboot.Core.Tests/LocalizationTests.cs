@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using AfterReboot.Core.Analysis;
 using AfterReboot.Core.Dumps;
+using AfterReboot.Core.Hardware;
 using AfterReboot.Core.Localization;
 
 namespace AfterReboot.Core.Tests;
@@ -38,7 +39,9 @@ public sealed partial class LocalizationTests
             .Concat(Enum.GetValues<BootType>().Select(k => "BootType_" + k))
             .Concat(Enum.GetValues<BugCheckCategory>().Select(k => "Cat_" + k))
             .Concat(Enum.GetValues<BugCheckCategory>().Select(k => "Adv_Cat_" + k))
-            .Concat(Enum.GetValues<DumpKind>().Select(k => "DumpKind_" + k));
+            .Concat(Enum.GetValues<DumpKind>().Select(k => "DumpKind_" + k))
+            .Concat(Enum.GetValues<CoreType>().Select(k => "Core_" + k))
+            .Concat(Enum.GetValues<CoreEvidenceKind>().Select(k => "CoreEvidence_" + k));
 
         Assert.Empty(keys.Except(Strings.En.Keys));
     }

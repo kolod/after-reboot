@@ -1,5 +1,7 @@
+using AfterReboot.Core.Analysis;
 using AfterReboot.Core.Dumps;
 using AfterReboot.Core.Localization;
+using AfterReboot.Core.Reports;
 using AfterReboot.Core.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -41,6 +43,8 @@ internal static class DumpAnalysisPanel
                         (T.Get("Dump_Process"), analysis.ProcessName),
                         (T.Get("Dump_Symbol"), analysis.SymbolName),
                         (T.Get("Dump_Bucket"), analysis.FailureBucket),
+                        (T.Get("Field_Processor"), analysis.Processor is { } cpu
+                            ? BootDescriber.CoreText(CoreAnalyzer.FromProcessor(cpu, model.Topology)) : null),
                     ]));
                 }
                 else

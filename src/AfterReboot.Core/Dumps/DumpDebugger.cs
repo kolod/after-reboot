@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -12,7 +13,8 @@ public sealed record DumpAnalysis(
     string? SymbolName,
     string? FailureBucket,
     string FullOutput,
-    bool Succeeded);
+    bool Succeeded,
+    int? Processor = null);
 
 /// <summary>
 /// Runs <c>cdb.exe !analyze -v</c> from the Debugging Tools for Windows (Windows SDK) to find the faulting driver.
@@ -22,6 +24,10 @@ public static partial class DumpDebugger
 {
     [GeneratedRegex(@"^(?<key>MODULE_NAME|IMAGE_NAME|PROCESS_NAME|SYMBOL_NAME|FAILURE_BUCKET_ID):\s*(?<value>.+)$", RegexOptions.Multiline)]
     private static partial Regex KeyLine();
+
+    /// <summary>The kernel debugger prompt starts with the current processor: <c>14: kd&gt;</c>.</summary>
+    [GeneratedRegex(@"^(?<cpu>\d{1,4}): kd>", RegexOptions.Multiline)]
+    private static partial Regex Prompt();
 
     public static string? FindCdb()
     {
@@ -106,6 +112,7 @@ public static partial class DumpDebugger
             Value("SYMBOL_NAME"),
             Value("FAILURE_BUCKET_ID"),
             text,
-            exitedCleanly && values.Count > 0);
+            exitedCleanly && values.Count > 0,
+            Prompt().Match(text) is { Success: true } prompt ? int.Parse(prompt.Groups["cpu"].Value, CultureInfo.InvariantCulture) : null);
     }
 }

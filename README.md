@@ -13,6 +13,8 @@ UI languages: Ukrainian and English (follows the Windows display language; can b
   reason text and code, installed updates, hardware/driver warnings and the errors logged just before the shutdown.
 - **History** — every boot in the configured period (60 days by default) with statistics (crashes, blue screens,
   unexpected shutdowns, update restarts, most frequent stop codes) and a filter for crashes or updates.
+- **Physical cores** — the core each blue screen surfaced on and WHEA errors per core for the whole period, with a
+  warning when one core stands out.
 - **Crash dumps** — minidumps, `MEMORY.DMP` and live kernel reports with the stop code read from the dump header.
   If the Debugging Tools for Windows are installed (`cdb.exe`), **Analyze dump** runs `!analyze -v` and shows the
   faulting module, image and failure bucket.
@@ -31,6 +33,13 @@ All data comes from the local event logs; no network access is needed (except sy
 | `User32 1074` | Who requested the restart or shutdown and the `SHTDN_REASON_*` code |
 | `WindowsUpdateClient 19/20` | Updates installed (or failed) around the restart |
 | `WHEA-Logger`, `Display 4101`, `disk`, `Ntfs`, `volmgr` | Hardware and driver warnings before the failure |
+| Minidump (KPRCB of the crashing processor), stop code `0x101` parameter 4 | Logical processor, mapped to its physical core |
+| `WHEA-Logger` `ApicId` | Physical core that reported a hardware error |
+
+Reading minidumps needs administrator rights. Memory controller and bus errors are not counted per core, because any
+core can report them. The core is not read from `MEMORY.DMP` automatically; **Analyze dump** shows it. WHEA statistics
+cover the 300 most recent events. Core numbers follow the current processor, so older records are misattributed after a
+CPU replacement.
 
 User32 1074 texts are localized by Windows, so the classification uses the numeric reason code
 (for example `0x80020003` = *Operating System: Upgrade (Planned)*) and the initiating process
@@ -47,7 +56,7 @@ The task starts `AfterReboot.exe --startup`. In this mode the window opens once 
 
 ## Build and run
 
-Requirements: Windows 11, .NET 10 SDK.
+Requirements: Windows 11, .NET 10 SDK or later.
 
 ```powershell
 dotnet build AfterReboot.slnx                 # Debug

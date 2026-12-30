@@ -111,7 +111,7 @@ public sealed partial class LastBootPage(AppModel model, MainWindow window) : Ap
         var copy = Ui.Button(T.Get("Action_CopyReport"), "", (_, _) =>
         {
             var package = new DataPackage();
-            package.SetText(ReportBuilder.Build(model.History, model.Dumps));
+            package.SetText(ReportBuilder.Build(model.History, model.Dumps, model.Cores, model.Topology));
             Clipboard.SetContent(package);
             ShowMessage(messageHost, Info(T.Get("Report_Copied"), "", InfoBarSeverity.Success));
         });
@@ -121,7 +121,7 @@ public sealed partial class LastBootPage(AppModel model, MainWindow window) : Ap
             {
                 var folder = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
                 var path = Path.Combine(folder, $"AfterReboot-{DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}.txt");
-                File.WriteAllText(path, ReportBuilder.Build(model.History, model.Dumps, detailedCount: 50), System.Text.Encoding.UTF8);
+                File.WriteAllText(path, ReportBuilder.Build(model.History, model.Dumps, model.Cores, model.Topology, detailedCount: 50), System.Text.Encoding.UTF8);
                 var open = new Button { Content = T.Get("Action_ShowInExplorer") };
                 open.Click += (_, _) => Ui.ShowInExplorer(path);
                 ShowMessage(messageHost, Info(T.Get("Report_Saved"), path, InfoBarSeverity.Success, open));

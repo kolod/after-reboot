@@ -159,7 +159,7 @@ public static partial class RebootAnalyzer
             BugCheck = bugCheck,
             Unclean = unclean,
             Updates = CollectUpdates(ordered, sessionStart, shutdownTime ?? bootTime, reportEnd),
-            Signals = CollectSignals(before, after),
+            Signals = CollectSignals(before, after, sessionStart, bootTime),
         };
     }
 
@@ -183,12 +183,15 @@ public static partial class RebootAnalyzer
 
     /// <summary>
     /// Warnings and errors of the previous session. Volmgr reports about writing the crash dump are logged during the
-    /// next boot, so they are taken from the events after this boot.
+    /// next boot, and so are fatal hardware errors (WHEA 18): both are taken from the events after this boot.
     /// </summary>
-    private static List<LogEvent> CollectSignals(List<LogEvent> before, List<LogEvent> after) =>
+    private static List<LogEvent> CollectSignals(List<LogEvent> before, List<LogEvent> after, DateTime sessionStart, DateTime bootTime) =>
     [
-        .. before.Where(e => Providers.IsSignal(e) && e.Level is >= 1 and <= 3 && !e.IsFrom(Providers.VolMgr))
-            .Concat(after.Where(e => e.IsFrom(Providers.VolMgr) && e.Level is >= 1 and <= 3))
+        .. before.Where(e => Providers.IsSignal(e) && e.Level is >= 1 and <= 3 && !e.IsFrom(Providers.VolMgr)
+                && !(e.Is(Providers.Whea, Providers.WheaFatal) && sessionStart > DateTime.MinValue
+                    && e.TimeUtc < sessionStart + CrashReportWindow))
+            .Concat(after.Where(e => (e.IsFrom(Providers.VolMgr) || e.Is(Providers.Whea, Providers.WheaFatal))
+                && e.TimeUtc >= bootTime && e.Level is >= 1 and <= 3))
             .OrderByDescending(e => e.TimeUtc)
             .Take(50),
     ];

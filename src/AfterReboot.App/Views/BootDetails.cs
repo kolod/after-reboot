@@ -21,11 +21,27 @@ internal static class BootDetails
             panel.Children.Add(Ui.Section(T.Get("Section_Advice"), "", Ui.Bullets(advice)));
         }
 
-        panel.Children.Add(Ui.Section(T.Get("Section_Details"), "", Ui.KeyValues(Facts(record))));
+        panel.Children.Add(Ui.Section(T.Get("Section_Details"), "", Ui.KeyValues([.. Facts(record)])));
 
         if (record.BugCheck is { } bugCheck)
         {
             panel.Children.Add(BugCheckSection(record, bugCheck, model));
+        }
+
+        var cores = CoreAnalyzer.Locate(record, model.Dumps, model.Topology);
+        if (cores.Count > 0)
+        {
+            var content = new List<UIElement>
+            {
+                Ui.KeyValues([.. cores.Select(c => (T.Get("CoreEvidence_" + c.Kind), (string?)BootDescriber.CoreEvidenceText(c)))]),
+                Ui.Secondary(T.Get("Core_Explanation")),
+            };
+            if (model.Cores.Suspect is { } suspect && cores.Any(c => c.Location == suspect.Location))
+            {
+                content.Add(SuspectCore(model.Cores));
+            }
+
+            panel.Children.Add(Ui.Section(T.Get("Section_Core"), "\uE950", [.. content]));
         }
 
         if (record.Unclean is { } unclean)
@@ -78,6 +94,14 @@ internal static class BootDetails
 
         return panel;
     }
+
+    public static InfoBar SuspectCore(CoreStatistics cores) => new()
+    {
+        IsOpen = true,
+        IsClosable = false,
+        Severity = InfoBarSeverity.Warning,
+        Message = BootDescriber.SuspectCoreNote(cores) ?? "",
+    };
 
     private static IEnumerable<(string, string?)> Facts(BootRecord record)
     {

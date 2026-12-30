@@ -71,6 +71,7 @@ public sealed partial class DumpsPage(AppModel model, MainWindow window) : AppPa
             (T.Get("Field_File"), dump.Path),
             (T.Get("Field_DumpKind"), T.Get("DumpKind_" + dump.Kind)),
             (T.Get("Field_Created"), T.Time(dump.LastWriteUtc)),
+            (T.Get("Field_Processor"), dump.Processor is { } cpu ? BootDescriber.CoreText(CoreAnalyzer.FromProcessor(cpu, Model.Topology)) : null),
             (T.Get("Field_Size"), T.Size(dump.Size)),
             (T.Get("Field_Parameters"), dump.Parameters.Count == 0 ? null : string.Join(", ",
                 dump.Parameters.Select(p => "0x" + p.ToString("X", CultureInfo.InvariantCulture)))),
